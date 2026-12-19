@@ -1,6 +1,6 @@
 from asyncio import sleep , Task, gather
 from asyncio import create_task as asyncio_create_task
-from aiohttp import ClientSession
+from aiohttp import ClientSession, ClientTimeout
 from inspect import currentframe
 
 from .lib.Firestore import Firestore
@@ -8,6 +8,8 @@ from .lib.Discord import Discord
 from .lib.Logger import Logger
 from .lib.GetIstTime import get_ist_time
 from . import start_tasks_queue, stop_task_queue, dummy_task
+
+PULSE_TIMEOUT_SECONDS = 30
 
 class CyclicTasks(Firestore, Logger):
 
@@ -25,7 +27,19 @@ class CyclicTasks(Firestore, Logger):
         """
         try:
             headers: dict = {'User-Agent': 'DarkGlance: CyclicTasks'}
-            await self.session.get(task['url'], headers=headers)
+            try:
+                async with self.session.get(
+                    task['url'],
+                    headers=headers,
+                    timeout=ClientTimeout(total=PULSE_TIMEOUT_SECONDS),
+                ):
+                    # Receiving the response headers is enough for a pulse.
+                    pass
+            except TimeoutError as error:
+                raise TimeoutError(
+                    f"Pulse for task {task['id']} timed out after {PULSE_TIMEOUT_SECONDS} seconds"
+                ) from error
+
             await self.send_vitals(task['discord_webhook_url'], task['task_name'], task['discord_webhook_color'], notify_admin=task['notify_admin'])
             
             await self.LOG_EVENT(f'CyclicTasks/get_request/{currentframe().f_lineno}', 'CyclicTasks', f'One pulse sent: {task['id']}', task, labels = {'event_type': 'pulse'})

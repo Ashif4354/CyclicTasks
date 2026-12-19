@@ -6,7 +6,6 @@ from firebase_admin import auth
 from .. import dummy_task, start_tasks_queue, stop_task_queue, scheduler_event_loop
 from ..lib.Logger import Logger
 from ..lib.Firestore import Firestore
-from ..CyclicTasks import CyclicTasks
 from .lib.ValidateIncomingTask import validate_incoming_task
 from .lib.ValidateUser import user_not_owner, user_blocked
 
@@ -263,8 +262,6 @@ async def delete_task():
         
         try:
             await FS.delete_task(task['id'], task['user_email'])
-            
-            CyclicTasks.RUNNING_TASKS[task['id']]['deleted'] = True
 
             await logger.LOG_EVENT(f'FlaskApp/Tasks/delete_task/{currentframe().f_lineno}', 
                                     'FlaskApp', 
